@@ -31,18 +31,15 @@ export default function KeywordsPage() {
       <Header />
 
       <div className="max-w-3xl mx-auto px-6 pt-16 pb-24">
-        <h1 className="text-lg font-medium text-[#FAFAFA] mb-1">
+        <h1 className="text-lg font-medium text-[#09090B] mb-1">
           キーワード管理
         </h1>
-        <p className="text-sm text-[#52525B] mb-10">
+        <p className="text-sm text-[#A1A1AA] mb-10">
           追跡するキーワードを追加・削除できます
         </p>
 
-        <div
-          className="divide-y"
-          style={{ borderColor: "rgba(255,255,255,0.06)" }}
-        >
-          {keywords.map((kw) => {
+        <div>
+          {keywords.map((kw, idx) => {
             const value = getLatestValue(kw);
             const change = WEEKLY_CHANGES[kw] ?? null;
             const color = KEYWORD_COLORS[kw] || "#6366F1";
@@ -50,23 +47,23 @@ export default function KeywordsPage() {
             return (
               <div
                 key={kw}
-                className="flex items-center gap-4 py-3 px-2 -mx-2 rounded-md group hover:bg-white/[0.02] transition-colors"
+                className="flex items-center gap-4 py-3 px-2 -mx-2 rounded-md group hover:bg-[#F4F4F5] transition-colors"
                 style={
-                  keywords.indexOf(kw) === 0
+                  idx === 0
                     ? undefined
-                    : { borderTop: "1px solid rgba(255,255,255,0.06)" }
+                    : { borderTop: "1px solid #E4E4E7" }
                 }
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
                   style={{ background: color }}
                 />
-                <span className="text-[13px] text-[#FAFAFA] flex-1 font-medium">
+                <span className="text-[13px] text-[#09090B] flex-1 font-medium">
                   {kw}
                 </span>
 
                 {value !== null && (
-                  <span className="text-xs text-[#52525B] tabular-nums">
+                  <span className="text-xs text-[#A1A1AA] tabular-nums">
                     {value}
                   </span>
                 )}
@@ -74,7 +71,7 @@ export default function KeywordsPage() {
                 {change !== null && (
                   <span
                     className={`text-xs tabular-nums ${
-                      change >= 0 ? "text-emerald-400" : "text-red-400"
+                      change >= 0 ? "text-emerald-600" : "text-red-500"
                     }`}
                   >
                     {change >= 0 ? "+" : ""}
@@ -84,7 +81,7 @@ export default function KeywordsPage() {
 
                 <button
                   onClick={() => removeKeyword(kw)}
-                  className="p-1.5 rounded-md text-[#3F3F46] hover:text-red-400 hover:bg-red-400/10 opacity-0 group-hover:opacity-100 transition-all"
+                  className="p-1.5 rounded-md text-[#D4D4D8] hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
                 >
                   <Trash2 size={14} />
                 </button>
@@ -94,7 +91,7 @@ export default function KeywordsPage() {
         </div>
 
         {keywords.length === 0 && (
-          <div className="text-center py-20 text-[#52525B] text-sm">
+          <div className="text-center py-20 text-[#A1A1AA] text-sm">
             キーワードがありません
           </div>
         )}
@@ -106,13 +103,12 @@ export default function KeywordsPage() {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addKeyword()}
             placeholder="新しいキーワード..."
-            className="flex-1 px-3 py-2 rounded-lg text-sm bg-transparent text-[#FAFAFA] placeholder:text-[#3F3F46] focus:outline-none"
-            style={{ border: "1px solid rgba(255,255,255,0.1)" }}
+            className="flex-1 px-3 py-2 rounded-lg text-sm bg-white text-[#09090B] placeholder:text-[#D4D4D8] border border-[#E4E4E7] focus:outline-none focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1]/20"
           />
           <button
             onClick={addKeyword}
             disabled={!input.trim()}
-            className="px-4 py-2 rounded-lg text-sm font-medium text-[#09090B] bg-[#FAFAFA] hover:bg-[#E4E4E7] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[#18181B] hover:bg-[#27272A] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           >
             追加
           </button>
