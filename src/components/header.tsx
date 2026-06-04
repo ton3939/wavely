@@ -1,44 +1,36 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Activity, Tags } from "lucide-react";
-
-const NAV = [
-  { href: "/", label: "ダッシュボード", icon: Activity },
-  { href: "/keywords", label: "キーワード管理", icon: Tags },
-];
+import { DEFAULT_KEYWORDS } from "@/lib/data";
 
 export function Header() {
-  const pathname = usePathname();
   return (
-    <header className="glass sticky top-0 z-50">
-      <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-        <Link href="/" className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-electric to-teal flex items-center justify-center">
-            <span className="text-white text-sm font-bold">W</span>
-          </div>
-          <span className="text-lg font-bold gradient-text">Wavely</span>
-        </Link>
-        <nav className="flex gap-1">
-          {NAV.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-electric/15 text-electric-light"
-                    : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
-                }`}
+    <header
+      className="sticky top-0 z-50 backdrop-blur-xl bg-[#09090B]/80"
+      style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+    >
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
+        <div className="flex items-center gap-5">
+          <span className="text-[15px] font-medium tracking-tight text-[#FAFAFA]">
+            〜 Wavely
+          </span>
+          <div className="hidden sm:flex items-center gap-1.5">
+            {DEFAULT_KEYWORDS.map((kw) => (
+              <span
+                key={kw}
+                className="px-2 py-0.5 text-[11px] text-[#71717A] rounded-full"
+                style={{
+                  border: "1px solid rgba(255,255,255,0.08)",
+                  background: "rgba(255,255,255,0.02)",
+                }}
               >
-                <Icon size={16} />
-                {label}
-              </Link>
-            );
-          })}
-        </nav>
+                {kw}
+              </span>
+            ))}
+          </div>
+        </div>
+        <span className="text-[12px] text-[#52525B] tabular-nums">
+          2026年6月 第1週
+        </span>
       </div>
     </header>
   );

@@ -8,7 +8,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from "recharts";
 import { TREND_DATA, DEFAULT_KEYWORDS, KEYWORD_COLORS } from "@/lib/data";
 
@@ -23,16 +22,24 @@ function CustomTooltip({
 }) {
   if (!active || !payload) return null;
   return (
-    <div className="glass rounded-xl px-4 py-3 shadow-2xl">
-      <p className="text-xs text-slate-400 mb-2">{label}</p>
+    <div
+      className="rounded-lg px-3 py-2.5"
+      style={{
+        background: "#18181B",
+        border: "1px solid rgba(255,255,255,0.1)",
+      }}
+    >
+      <p className="text-[11px] text-[#52525B] mb-1.5">{label}</p>
       {payload.map((entry) => (
-        <div key={entry.name} className="flex items-center gap-2 text-sm">
+        <div key={entry.name} className="flex items-center gap-2 text-[12px] leading-5">
           <span
-            className="w-2 h-2 rounded-full"
+            className="w-1.5 h-1.5 rounded-full shrink-0"
             style={{ background: entry.color }}
           />
-          <span className="text-slate-300">{entry.name}</span>
-          <span className="ml-auto font-semibold text-white">{entry.value}</span>
+          <span className="text-[#A1A1AA]">{entry.name}</span>
+          <span className="ml-auto font-medium text-[#FAFAFA] tabular-nums pl-3">
+            {entry.value}
+          </span>
         </div>
       ))}
     </div>
@@ -41,69 +48,73 @@ function CustomTooltip({
 
 export function TrendChart() {
   return (
-    <div className="glass rounded-2xl p-6">
-      <div className="flex items-center justify-between mb-6">
-        <div>
-          <h2 className="text-xl font-bold">Google トレンド</h2>
-          <p className="text-sm text-slate-400 mt-1">過去90日間の検索ボリューム推移</p>
-        </div>
-        <div className="flex gap-2">
-          {["7D", "30D", "90D"].map((label) => (
-            <button
-              key={label}
-              className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors ${
-                label === "90D"
-                  ? "bg-electric/20 text-electric-light"
-                  : "text-slate-400 hover:text-slate-200 hover:bg-white/5"
-              }`}
-            >
-              {label}
-            </button>
+    <section>
+      <div className="flex items-baseline justify-between mb-4">
+        <h2 className="text-[15px] font-medium text-[#FAFAFA]">検索トレンド</h2>
+        <div className="flex items-center gap-4 flex-wrap">
+          {DEFAULT_KEYWORDS.map((kw) => (
+            <div key={kw} className="flex items-center gap-1.5">
+              <span
+                className="w-2 h-2 rounded-full"
+                style={{ background: KEYWORD_COLORS[kw] }}
+              />
+              <span className="text-[11px] text-[#71717A]">{kw}</span>
+            </div>
           ))}
         </div>
       </div>
 
-      <ResponsiveContainer width="100%" height={360}>
-        <LineChart data={TREND_DATA}>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.08)" />
-          <XAxis
-            dataKey="date"
-            tick={{ fill: "#94A3B8", fontSize: 11 }}
-            tickFormatter={(v: string) => {
-              const d = new Date(v);
-              return `${d.getMonth() + 1}/${d.getDate()}`;
-            }}
-            interval={13}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            tick={{ fill: "#94A3B8", fontSize: 11 }}
-            domain={[0, 100]}
-            axisLine={false}
-            tickLine={false}
-            width={30}
-          />
-          <Tooltip content={<CustomTooltip />} />
-          <Legend
-            wrapperStyle={{ paddingTop: 16 }}
-            formatter={(value: string) => (
-              <span className="text-sm text-slate-300">{value}</span>
-            )}
-          />
-          {DEFAULT_KEYWORDS.map((kw) => (
-            <Line
-              key={kw}
-              type="monotone"
-              dataKey={kw}
-              stroke={KEYWORD_COLORS[kw]}
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0 }}
-            />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+      <div
+        className="rounded-xl p-4 sm:p-6"
+        style={{
+          background: "#111113",
+          border: "1px solid rgba(255,255,255,0.08)",
+        }}
+      >
+        <div className="overflow-x-auto -mx-2">
+          <div className="min-w-[560px]">
+            <ResponsiveContainer width="100%" height={320}>
+              <LineChart data={TREND_DATA}>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="rgba(255,255,255,0.04)"
+                  vertical={false}
+                />
+                <XAxis
+                  dataKey="date"
+                  tick={{ fill: "#52525B", fontSize: 11 }}
+                  tickFormatter={(v: string) => {
+                    const d = new Date(v);
+                    return `${d.getMonth() + 1}/${d.getDate()}`;
+                  }}
+                  interval={13}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fill: "#52525B", fontSize: 11 }}
+                  domain={[0, 100]}
+                  axisLine={false}
+                  tickLine={false}
+                  width={28}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                {DEFAULT_KEYWORDS.map((kw) => (
+                  <Line
+                    key={kw}
+                    type="monotone"
+                    dataKey={kw}
+                    stroke={KEYWORD_COLORS[kw]}
+                    strokeWidth={1.5}
+                    dot={false}
+                    activeDot={{ r: 3, strokeWidth: 0 }}
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }

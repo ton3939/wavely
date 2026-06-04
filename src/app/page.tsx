@@ -1,130 +1,154 @@
-import { Hero } from "@/components/hero";
+import { Header } from "@/components/header";
 import { TrendChart } from "@/components/trend-chart";
-import { NewsCard } from "@/components/news-card";
-import { KeywordBadge } from "@/components/keyword-badge";
+import { NewsList } from "@/components/news-list";
 import {
-  NEWS_DATA,
-  WEEKLY_SUMMARY,
   DEFAULT_KEYWORDS,
-  TREND_DATA,
+  WEEKLY_CHANGES,
+  KEYWORD_DESCRIPTIONS,
 } from "@/lib/data";
-import { TrendingUp, Newspaper, BarChart3, Sparkles } from "lucide-react";
 
-function StatCard({
-  label,
-  value,
-  change,
-  icon: Icon,
-}: {
-  label: string;
-  value: string;
-  change: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-}) {
-  const isPositive = change.startsWith("+");
-  return (
-    <div className="glass rounded-xl p-5">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs text-slate-400 uppercase tracking-wider">
-          {label}
-        </span>
-        <Icon size={16} className="text-slate-500" />
-      </div>
-      <p className="text-2xl font-bold">{value}</p>
-      <p
-        className={`text-xs mt-1 ${isPositive ? "text-teal" : "text-red-400"}`}
-      >
-        {change} vs 先週
-      </p>
-    </div>
-  );
+function topMover() {
+  let best = "";
+  let max = -Infinity;
+  for (const kw of DEFAULT_KEYWORDS) {
+    if (WEEKLY_CHANGES[kw] > max) {
+      max = WEEKLY_CHANGES[kw];
+      best = kw;
+    }
+  }
+  return { keyword: best, change: max };
 }
 
 export default function Dashboard() {
-  const latest = TREND_DATA[TREND_DATA.length - 1];
-  const weekAgo = TREND_DATA[TREND_DATA.length - 8];
-
-  const avgNow =
-    DEFAULT_KEYWORDS.reduce(
-      (s, k) => s + (latest[k] as number),
-      0
-    ) / DEFAULT_KEYWORDS.length;
-  const avgPrev =
-    DEFAULT_KEYWORDS.reduce(
-      (s, k) => s + (weekAgo[k] as number),
-      0
-    ) / DEFAULT_KEYWORDS.length;
-  const avgChange = avgNow - avgPrev;
+  const top = topMover();
 
   return (
-    <div>
-      <Hero />
+    <div className="min-h-screen">
+      <Header />
 
-      <div className="max-w-6xl mx-auto px-4 pb-16 space-y-8">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <StatCard
-            label="平均トレンド"
-            value={Math.round(avgNow).toString()}
-            change={`${avgChange >= 0 ? "+" : ""}${Math.round(avgChange)}`}
-            icon={TrendingUp}
-          />
-          <StatCard
-            label="追跡キーワード"
-            value={DEFAULT_KEYWORDS.length.toString()}
-            change="+0"
-            icon={BarChart3}
-          />
-          <StatCard
-            label="最新ニュース"
-            value={NEWS_DATA.length.toString()}
-            change="+3"
-            icon={Newspaper}
-          />
-          <StatCard
-            label="最注目"
-            value="インバウンド"
-            change="+15%"
-            icon={Sparkles}
-          />
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {DEFAULT_KEYWORDS.map((kw) => (
-            <KeywordBadge key={kw} keyword={kw} />
-          ))}
-        </div>
-
-        <TrendChart />
-
-        <div className="grid md:grid-cols-3 gap-6">
-          <div className="md:col-span-2 space-y-3">
-            <h2 className="text-xl font-bold flex items-center gap-2">
-              <Newspaper size={20} className="text-electric" />
-              急上昇ニュース
-            </h2>
-            <div className="grid gap-3">
-              {NEWS_DATA.map((item, i) => (
-                <NewsCard key={i} item={item} />
-              ))}
-            </div>
+      {/* Hero */}
+      <section className="relative overflow-hidden">
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{
+            background:
+              "linear-gradient(135deg, #6366F1 0%, #0EA5E9 50%, #14B8A6 100%)",
+          }}
+        />
+        <div className="relative max-w-5xl mx-auto px-6 pt-24 pb-20 md:pt-32 md:pb-28">
+          <p className="text-xs text-[#52525B] tracking-widest uppercase mb-6">
+            〜 Wavely
+          </p>
+          <h1 className="text-4xl md:text-7xl font-light tracking-tight text-[#FAFAFA] leading-[1.1]">
+            ホスピタリティのトレンドを、
+            <br />
+            まるごと見る
+          </h1>
+          <div className="flex flex-wrap gap-3 mt-10">
+            <span
+              className="px-4 py-2 text-sm rounded-full text-[#FAFAFA]"
+              style={{ border: "1px solid rgba(255,255,255,0.15)" }}
+            >
+              キーワードで追う
+            </span>
+            <span className="px-4 py-2 text-sm text-[#A1A1AA]">
+              使ってみる →
+            </span>
           </div>
+        </div>
+      </section>
 
-          <div>
-            <h2 className="text-xl font-bold flex items-center gap-2 mb-3">
-              <Sparkles size={20} className="text-teal" />
-              今週のサマリー
-            </h2>
-            <div className="glass rounded-xl p-5">
-              <div className="text-sm text-slate-300 leading-relaxed whitespace-pre-line">
-                {WEEKLY_SUMMARY}
-              </div>
-              <p className="text-[10px] text-slate-500 mt-4">
-                ※ サンプルデータに基づく自動生成サマリーです
-              </p>
-            </div>
-          </div>
+      {/* Stats bar */}
+      <div
+        className="max-w-5xl mx-auto px-6"
+        style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-4 text-xs text-[#52525B]">
+          <span>
+            追跡中{" "}
+            <span className="text-[#A1A1AA]">{DEFAULT_KEYWORDS.length} キーワード</span>
+          </span>
+          <span
+            className="hidden md:inline-block w-px h-3"
+            style={{ background: "rgba(255,255,255,0.08)" }}
+          />
+          <span>
+            今週の急上昇{" "}
+            <span className="text-[#A1A1AA]">
+              {top.keyword}{" "}
+              <span className="text-emerald-400">+{top.change}%</span>
+            </span>
+          </span>
+          <span
+            className="hidden md:inline-block w-px h-3"
+            style={{ background: "rgba(255,255,255,0.08)" }}
+          />
+          <span>
+            データ更新{" "}
+            <span className="text-[#A1A1AA]">毎日 9:00</span>
+          </span>
         </div>
       </div>
+
+      {/* Trend chart */}
+      <section className="max-w-5xl mx-auto px-6 pt-16 pb-12">
+        <TrendChart />
+      </section>
+
+      {/* Rising keywords */}
+      <section className="max-w-5xl mx-auto px-6 pb-16">
+        <h2 className="text-sm font-medium text-[#FAFAFA] mb-4">
+          今週の急上昇
+        </h2>
+        <div className="flex gap-3 overflow-x-auto pb-2 -mx-6 px-6 snap-x">
+          {DEFAULT_KEYWORDS.map((kw) => {
+            const change = WEEKLY_CHANGES[kw];
+            const isUp = change >= 0;
+            return (
+              <div
+                key={kw}
+                className="shrink-0 snap-start rounded-xl p-4 min-w-[200px]"
+                style={{
+                  background: "#111113",
+                  border: "1px solid rgba(255,255,255,0.08)",
+                }}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[13px] font-medium text-[#FAFAFA]">
+                    {kw}
+                  </span>
+                  <span
+                    className={`text-xs font-medium tabular-nums ${
+                      isUp ? "text-emerald-400" : "text-red-400"
+                    }`}
+                  >
+                    {isUp ? "+" : ""}
+                    {change}%
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#52525B] leading-relaxed">
+                  {KEYWORD_DESCRIPTIONS[kw]}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* News */}
+      <section className="max-w-5xl mx-auto px-6 pb-24">
+        <NewsList />
+      </section>
+
+      {/* Footer */}
+      <footer
+        className="py-8"
+        style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}
+      >
+        <div className="max-w-5xl mx-auto px-6">
+          <p className="text-xs text-[#3F3F46]">© 2026 Wavely</p>
+        </div>
+      </footer>
     </div>
   );
 }
