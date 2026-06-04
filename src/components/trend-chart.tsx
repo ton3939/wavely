@@ -9,7 +9,7 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { TREND_DATA, DEFAULT_KEYWORDS, KEYWORD_COLORS } from "@/lib/data";
+import { DEFAULT_KEYWORDS, KEYWORD_COLORS } from "@/lib/data";
 
 function CustomTooltip({
   active,
@@ -40,7 +40,11 @@ function CustomTooltip({
   );
 }
 
-export function TrendChart() {
+interface TrendChartProps {
+  data: Array<Record<string, string | number>>;
+}
+
+export function TrendChart({ data }: TrendChartProps) {
   return (
     <section>
       <div className="flex items-baseline justify-between mb-4">
@@ -62,7 +66,7 @@ export function TrendChart() {
         <div className="overflow-x-auto -mx-2">
           <div className="min-w-[560px]">
             <ResponsiveContainer width="100%" height={320}>
-              <LineChart data={TREND_DATA}>
+              <LineChart data={data}>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   stroke="#F4F4F5"

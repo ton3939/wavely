@@ -1,26 +1,85 @@
+import { headers } from "next/headers";
 import { Header } from "@/components/header";
 import { TrendChart } from "@/components/trend-chart";
 import { NewsList } from "@/components/news-list";
+import type { NewsItem } from "@/components/news-list";
 import {
   DEFAULT_KEYWORDS,
+  TREND_DATA,
   WEEKLY_CHANGES,
   KEYWORD_DESCRIPTIONS,
+  NEWS_DATA as FALLBACK_NEWS,
 } from "@/lib/data";
 
-function topMover() {
+async function fetchTrends(): Promise<Array<Record<string, string | number>>> {
+  try {
+    const h = await headers();
+    const host = h.get("host") ?? "localhost:3000";
+    const proto = host.startsWith("localhost") ? "http" : "https";
+    const res = await fetch(`${proto}://${host}/api/trends`, {
+      next: { revalidate: 3600 },
+    });
+    if (!res.ok) throw new Error("trends api error");
+    return await res.json();
+  } catch {
+    return TREND_DATA;
+  }
+}
+
+async function fetchNews(): Promise<NewsItem[]> {
+  try {
+    const h = await headers();
+    const host = h.get("host") ?? "localhost:3000";
+    const proto = host.startsWith("localhost") ? "http" : "https";
+    const res = await fetch(`${proto}://${host}/api/news`, {
+      next: { revalidate: 1800 },
+    });
+    if (!res.ok) throw new Error("news api error");
+    return await res.json();
+  } catch {
+    return FALLBACK_NEWS.map((n) => ({
+      title: n.title,
+      source: n.source,
+      date: n.date,
+      category: n.category,
+    }));
+  }
+}
+
+function computeTopMover(data: Array<Record<string, string | number>>) {
+  if (data.length < 8) {
+    let best = "";
+    let max = -Infinity;
+    for (const kw of DEFAULT_KEYWORDS) {
+      if (WEEKLY_CHANGES[kw] > max) {
+        max = WEEKLY_CHANGES[kw];
+        best = kw;
+      }
+    }
+    return { keyword: best, change: max };
+  }
+
+  const latest = data[data.length - 1];
+  const weekAgo = data[Math.max(0, data.length - 8)];
   let best = "";
   let max = -Infinity;
   for (const kw of DEFAULT_KEYWORDS) {
-    if (WEEKLY_CHANGES[kw] > max) {
-      max = WEEKLY_CHANGES[kw];
+    const change = ((latest[kw] as number) ?? 0) - ((weekAgo[kw] as number) ?? 0);
+    if (change > max) {
+      max = change;
       best = kw;
     }
   }
   return { keyword: best, change: max };
 }
 
-export default function Dashboard() {
-  const top = topMover();
+export default async function Dashboard() {
+  const [trendData, newsItems] = await Promise.all([
+    fetchTrends(),
+    fetchNews(),
+  ]);
+
+  const top = computeTopMover(trendData);
 
   return (
     <div className="min-h-screen overflow-x-hidden">
@@ -73,14 +132,14 @@ export default function Dashboard() {
           <span className="hidden md:inline-block w-px h-3 bg-[#E4E4E7]" />
           <span>
             データ更新{" "}
-            <span className="text-[#52525B]">毎日 9:00</span>
+            <span className="text-[#52525B]">リアルタイム</span>
           </span>
         </div>
       </div>
 
       {/* Trend chart */}
       <section className="max-w-5xl mx-auto px-6 pt-16 pb-12">
-        <TrendChart />
+        <TrendChart data={trendData} />
       </section>
 
       {/* Rising keywords */}
@@ -121,7 +180,7 @@ export default function Dashboard() {
 
       {/* News */}
       <section className="max-w-5xl mx-auto px-6 pb-24">
-        <NewsList />
+        <NewsList items={newsItems} />
       </section>
 
       {/* Footer */}
