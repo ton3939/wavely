@@ -23,7 +23,7 @@ export default function Dashboard() {
   const top = topMover();
 
   return (
-    <div className="min-h-screen">
+    <div className="min-h-screen overflow-x-hidden">
       <Header />
 
       {/* Hero */}
