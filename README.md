@@ -1,36 +1,207 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wavely
 
-## Getting Started
+楽天トラベルの評価ランキングと観光ニュースをまとめて見られるサイト。
+楽天アフィリエイト経由で収益が発生する構成になっている。
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## まず読むこと：これは「自動で稼ぐ装置」ではない
+
+このコードが自動化しているのは**課金導線だけ**。収益は次の掛け算で決まる。
+
+```
+収益 = アクセス数 × 予約率 × 報酬率
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+コードで用意できたのは3つ目だけ（楽天トラベルの報酬率は宿泊料金の 1〜2% 程度）。
+**1つ目のアクセス数は、コードでは増えない。** 新規ドメインが検索から拾われ始めるまで
+半年〜1年かかるのが普通で、最初の数ヶ月は月0円を想定しておくのが現実的。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+数字の感覚：
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 月間アクセス | 予約率 | 平均宿泊費 | 報酬率 | 月収益 |
+| --- | --- | --- | --- | --- |
+| 1,000 | 0.5% | 20,000円 | 1% | 約1,000円 |
+| 10,000 | 0.5% | 20,000円 | 1% | 約10,000円 |
+| 100,000 | 0.5% | 20,000円 | 1% | 約100,000円 |
 
-## Learn More
+つまり**アクセスを集める作業が仕事の9割**。この先の伸ばし方は末尾の「次にやること」を参照。
 
-To learn more about Next.js, take a look at the following resources:
+---
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## セットアップ
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 1. 楽天ウェブサービスに登録（無料）
 
-## Deploy on Vercel
+1. <https://webservice.rakuten.co.jp/app/create> でアプリを新規作成
+   - サイトURLは未公開でも仮のURLで登録できる
+2. 発行された **アプリID** と **アクセスキー** を控える
+   - 2024年以降、アクセスキーが必須になっている（アプリIDだけでは401になる）
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 2. 楽天アフィリエイトに登録（無料）
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. <https://affiliate.rakuten.co.jp/> から登録
+2. <https://webservice.rakuten.co.jp/app/list> のアプリ詳細に表示される
+   **アフィリエイトID** を控える
+
+> このIDを入れないとリンクは通常URLのまま配信され、予約が入っても報酬は発生しない。
+> 未設定の場合はトップページに警告が出る。
+
+### 3. 環境変数
+
+```bash
+cp .env.example .env.local
+```
+
+`.env.local` を編集：
+
+```
+RAKUTEN_APP_ID=1234567890123456789
+RAKUTEN_ACCESS_KEY=xxxxxxxxxxxxxxxxxxxx
+RAKUTEN_AFFILIATE_ID=xxxxxxxx.xxxxxxxx.xxxxxxxx.xxxxxxxx
+NEXT_PUBLIC_SITE_URL=https://your-domain.example
+```
+
+### 4. 運営者情報を書き換える（公開前に必須）
+
+`src/lib/site.ts` の `OPERATOR` がプレースホルダのままなので、自分の情報に置き換える。
+
+```ts
+export const OPERATOR = {
+  name: "山田太郎",              // 運営者名（屋号でも可）
+  contact: "you@example.com",    // 連絡先
+  established: "2026年",
+};
+```
+
+運営者名・連絡先・プライバシーポリシーが無いサイトは、
+Google AdSense や多くのASPの審査に通らない。
+
+### 5. 起動
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # 本番ビルド
+```
+
+---
+
+## デプロイ（Vercel 無料枠）
+
+```bash
+npm i -g vercel
+vercel
+```
+
+デプロイ後、Vercel のダッシュボードで環境変数を4つ登録し、再デプロイする。
+Settings → Environment Variables に `.env.local` と同じ内容を入れる。
+
+無料枠（Hobby プラン）は個人の非商用利用が前提。アフィリエイト収益が出ている
+サイトは商用扱いになる可能性があるため、収益が安定したら Pro（$20/月）への
+移行を検討すること。
+
+---
+
+## 法令対応：実装済みのものと、自分でやる必要があるもの
+
+### 実装済み
+
+| 項目 | 根拠 | 場所 |
+| --- | --- | --- |
+| 広告であることの明示 | 景品表示法（ステマ規制、2023年10月施行） | `components/ad-disclosure.tsx` — ランキングの**直前**とフッターに表示 |
+| アフィリエイトリンクの `rel="sponsored"` | Google のガイドライン | `components/hotel-ranking.tsx` |
+| プライバシーポリシー | 個人情報保護法・Cookie利用 | `/privacy` |
+| 運営者情報・出典表記 | 各ASP審査要件 | `/about` |
+| ニュースは見出し＋リンクのみ | 著作権法（本文転載は引用の範囲外） | `lib/feeds.ts` |
+
+### 自分でやること
+
+- `src/lib/site.ts` の `OPERATOR` を実際の情報に書き換える（上記手順4）
+- 収益が年20万円を超えたら確定申告（給与所得者の場合。それ以外は年48万円が目安）
+- アクセス解析を入れる場合、プライバシーポリシーに使用ツール名を追記する
+
+### 撤去したもの
+
+以前の実装には収益化の障害になる要素があったため削除した。
+
+- **`google-trends-api`** — 非公式スクレイパー。Google の利用規約に反するうえ壊れやすく、
+  商用サイトの土台にできない。公式RSS（`trends.google.co.jp/trending/rss`）に置き換えた
+- **架空のトレンドチャート** — `Math.sin()` で生成したダミーデータを表示していた。
+  実データに見える架空の数値を商用サイトに載せると景品表示法の優良誤認にあたる恐れがある。
+  無料・合法でキーワード別時系列を取得する手段が無いため、機能ごと削除した
+- **キーワード管理ページ** — `useState` のみで永続化されておらず、APIにも反映されていなかった
+
+---
+
+## データソース
+
+| データ | 出典 | 費用 | 更新間隔 |
+| --- | --- | --- | --- |
+| 宿ランキング（総合/温泉/高級） | 楽天トラベルランキングAPI | 無料 | 1時間 |
+| 急上昇ワード | Google Trends 公式RSS | 無料 | 1時間 |
+| ニュース見出し | トラベルボイス / TRAICY / タビリス の各RSS | 無料 | 30分 |
+
+すべて ISR でキャッシュしている。楽天APIは短時間の大量リクエストで
+一時的に制限されるため、キャッシュ間隔を短くしすぎないこと。
+
+---
+
+## 構成
+
+```
+src/
+├── app/
+│   ├── page.tsx              トップ（ジャンル別ランキング＋人気エリア＋急上昇ワード＋ニュース）
+│   ├── area/page.tsx         エリア一覧（地方別）
+│   ├── area/[slug]/page.tsx  エリア別のおすすめ宿（検索流入の入口）
+│   ├── news/page.tsx         ニュース一覧（日付ごと）
+│   ├── about/page.tsx        運営者情報・出典
+│   ├── privacy/page.tsx      プライバシーポリシー
+│   ├── opengraph-image.tsx   SNSシェア用のカード画像（自動生成）
+│   ├── not-found.tsx         404
+│   ├── sitemap.ts            SEO用サイトマップ（エリアページも自動で載る）
+│   ├── robots.ts             クロール設定
+│   └── api/                  ranking / trends / news（JSON）
+├── components/
+│   ├── hotel-card.tsx        宿カード（1〜3位の大カード／4位以降の行）
+│   ├── hotel-ranking.tsx     ランキング一覧（11位以降は折りたたみ）
+│   ├── ui.tsx                見出し・エリアカード・パンくず・構造化データ
+│   ├── ad-disclosure.tsx     広告表記
+│   ├── news-list.tsx         ニュース一覧
+│   └── header.tsx / footer.tsx
+└── lib/
+    ├── areas.ts              エリアの定義 ★ここに足すとページが増える
+    ├── hotels.ts             データ取得の窓口（開発時のみサンプル表示）
+    ├── rakuten.ts            楽天API クライアント（ランキング／キーワード検索）
+    ├── feeds.ts              RSS取得（Trends / ニュース）
+    └── site.ts               サイト設定・運営者情報 ★要編集
+```
+
+### 開発時のサンプル表示
+
+楽天APIキーを設定していない状態で `npm run dev` すると、デザイン確認用の
+架空の宿が「開発用サンプル」と明示されて表示される。
+**本番ビルド（`npm run build`）では表示されない**（未設定なら「準備中」と出る）。
+
+---
+
+## 次にやること（収益を伸ばす順）
+
+コードよりも集客が効く。効果が大きい順に並べた。
+
+1. **エリアを増やす**（仕組みは実装済み）
+   「箱根 温泉 宿 おすすめ」のような検索語で入ってくる人は予約意欲が高い。
+   `src/lib/areas.ts` に1件足すだけで、ページ・サイトマップ・内部リンクが増える。
+   紹介文と「宿選びのヒント」は自分の言葉で書くこと（薄い量産ページは逆効果）。
+   現在16エリア。50〜100エリアまで増やすと入口の数が効いてくる
+2. **Google Search Console に登録**
+   `/sitemap.xml` を送信する。これをやらないと検索に載るまでが遅い
+3. **アクセス解析を入れる**
+   どのページから予約が出ているかを見て、勝ちパターンに集中する
+4. **記事コンテンツを足す**
+   ランキングだけでは検索評価が上がりにくい。「〇〇温泉の選び方」のような
+   読み物が必要。ただし内容の薄い量産記事は逆効果
+5. **収益が出てから有料データソースを検討**
+   キーワード別トレンドが本当に必要なら SerpApi 等（月10,000円〜）。
+   売上が立つ前に入れるべきではない

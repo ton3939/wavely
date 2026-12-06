@@ -1,194 +1,325 @@
-import { headers } from "next/headers";
+import Link from "next/link";
 import { Header } from "@/components/header";
-import { TrendChart } from "@/components/trend-chart";
-import { NewsList } from "@/components/news-list";
-import type { NewsItem } from "@/components/news-list";
-import {
-  DEFAULT_KEYWORDS,
-  TREND_DATA,
-  WEEKLY_CHANGES,
-  KEYWORD_DESCRIPTIONS,
-  NEWS_DATA as FALLBACK_NEWS,
-} from "@/lib/data";
+import { Footer } from "@/components/footer";
+import { AdDisclosure } from "@/components/ad-disclosure";
+import { HotelList } from "@/components/hotel-ranking";
+import { AreaCard, DataNotice, JsonLd, SectionHeading } from "@/components/ui";
+import { GENRE_LABELS, GENRE_TAGLINES } from "@/lib/rakuten";
+import type { Genre } from "@/lib/rakuten";
+import { loadRankings } from "@/lib/hotels";
+import { getNews, getTrendingTopics } from "@/lib/feeds";
+import { AREAS } from "@/lib/areas";
+import { SITE, absoluteUrl } from "@/lib/site";
 
-async function fetchTrends(): Promise<Array<Record<string, string | number>>> {
-  try {
-    const h = await headers();
-    const host = h.get("host") ?? "localhost:3000";
-    const proto = host.startsWith("localhost") ? "http" : "https";
-    const res = await fetch(`${proto}://${host}/api/trends`, {
-      next: { revalidate: 3600 },
-    });
-    if (!res.ok) throw new Error("trends api error");
-    return await res.json();
-  } catch {
-    return TREND_DATA;
-  }
+export const revalidate = 3600;
+
+const GENRE_META: Record<Genre, { icon: string; hint: string }> = {
+  all: { icon: "🏨", hint: "迷ったらここから" },
+  onsen: { icon: "♨️", hint: "湯にこだわる旅に" },
+  premium: { icon: "✨", hint: "記念日・ご褒美旅に" },
+};
+
+const FEATURED_AREAS = ["hakone", "atami", "kyoto", "kusatsu", "beppu", "karuizawa", "kinosaki", "okinawa"];
+
+function formatBuildDate(s: string) {
+  const d = new Date(s.replace(" ", "T"));
+  if (Number.isNaN(d.getTime())) return s;
+  return d.toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tokyo" });
 }
 
-async function fetchNews(): Promise<NewsItem[]> {
-  try {
-    const h = await headers();
-    const host = h.get("host") ?? "localhost:3000";
-    const proto = host.startsWith("localhost") ? "http" : "https";
-    const res = await fetch(`${proto}://${host}/api/news`, {
-      next: { revalidate: 1800 },
-    });
-    if (!res.ok) throw new Error("news api error");
-    return await res.json();
-  } catch {
-    return FALLBACK_NEWS.map((n) => ({
-      title: n.title,
-      source: n.source,
-      date: n.date,
-      category: n.category,
-    }));
-  }
+function timeAgo(date: string) {
+  const t = new Date(date).getTime();
+  if (Number.isNaN(t)) return "";
+  const diff = Math.max(0, Date.now() - t);
+  const h = Math.floor(diff / 3_600_000);
+  if (h < 1) return "1時間以内";
+  if (h < 24) return `${h}時間前`;
+  return `${Math.floor(h / 24)}日前`;
 }
 
-function computeTopMover(data: Array<Record<string, string | number>>) {
-  if (data.length < 8) {
-    let best = "";
-    let max = -Infinity;
-    for (const kw of DEFAULT_KEYWORDS) {
-      if (WEEKLY_CHANGES[kw] > max) {
-        max = WEEKLY_CHANGES[kw];
-        best = kw;
-      }
-    }
-    return { keyword: best, change: max };
-  }
-
-  const latest = data[data.length - 1];
-  const weekAgo = data[Math.max(0, data.length - 8)];
-  let best = "";
-  let max = -Infinity;
-  for (const kw of DEFAULT_KEYWORDS) {
-    const change = ((latest[kw] as number) ?? 0) - ((weekAgo[kw] as number) ?? 0);
-    if (change > max) {
-      max = change;
-      best = kw;
-    }
-  }
-  return { keyword: best, change: max };
-}
-
-export default async function Dashboard() {
-  const [trendData, newsItems] = await Promise.all([
-    fetchTrends(),
-    fetchNews(),
+export default async function HomePage() {
+  const [{ data: rankings, source, error }, topics, news] = await Promise.all([
+    loadRankings(),
+    getTrendingTopics(),
+    getNews(6),
   ]);
 
-  const top = computeTopMover(trendData);
+  const featuredAreas = FEATURED_AREAS.map((s) => AREAS.find((a) => a.slug === s)!).filter(Boolean);
+  const updatedAt = rankings[0]?.lastBuildDate;
 
   return (
-    <div className="min-h-screen overflow-x-hidden">
+    <div className="min-h-screen">
       <Header />
 
-      {/* Hero */}
-      <section className="relative overflow-hidden">
+      {/* ------------------------------------------------------------ Hero */}
+      <section className="relative overflow-hidden border-b border-line">
         <div
           className="absolute inset-0"
+          aria-hidden
           style={{
             background:
-              "linear-gradient(135deg, rgba(99,102,241,0.08) 0%, rgba(14,165,233,0.06) 50%, rgba(20,184,166,0.05) 100%)",
+              "radial-gradient(90% 70% at 85% 0%, rgba(10,108,136,0.14) 0%, rgba(10,108,136,0) 60%), radial-gradient(60% 60% at 0% 100%, rgba(217,83,44,0.08) 0%, rgba(217,83,44,0) 60%)",
           }}
         />
-        <div className="relative max-w-5xl mx-auto px-6 pt-24 pb-20 md:pt-32 md:pb-28">
-          <p className="text-xs text-[#A1A1AA] tracking-widest uppercase mb-6">
-            Trend Watcher
+        <svg
+          viewBox="0 0 1200 120"
+          preserveAspectRatio="none"
+          className="absolute inset-x-0 bottom-0 h-16 w-full text-sea/[0.07] sm:h-24"
+          aria-hidden
+        >
+          <path fill="currentColor" d="M0 60c100-40 200-40 300 0s200 40 300 0 200-40 300 0 200 40 300 0v60H0z" />
+          <path fill="currentColor" d="M0 85c100-30 200-30 300 0s200 30 300 0 200-30 300 0 200 30 300 0v35H0z" />
+        </svg>
+
+        <div className="relative mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 sm:pb-20 sm:pt-20">
+          <p className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-3 py-1 text-[11.5px] font-medium text-ink-2 backdrop-blur">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sea opacity-50" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-sea" />
+            </span>
+            楽天トラベルの口コミ評価をもとに毎時更新
+            {updatedAt && source === "live" && <span className="text-ink-3">・{formatBuildDate(updatedAt)} 時点</span>}
           </p>
-          <h1 className="text-4xl md:text-7xl font-light tracking-tight text-[#09090B] leading-[1.1]">
-            ホスピタリティのトレンドを、
+
+          <h1 className="mt-5 text-[32px] font-bold leading-[1.25] tracking-tight text-ink sm:text-[52px]">
+            いま選ばれている宿が、
             <br />
-            まるごと見る
+            <span className="text-sea">ひと目でわかる。</span>
           </h1>
-          <div className="flex flex-wrap gap-3 mt-10">
-            <span className="px-4 py-2 text-sm rounded-full bg-[#18181B] text-white">
-              キーワードで追う
-            </span>
-            <span className="px-4 py-2 text-sm text-[#52525B]">
-              使ってみる →
-            </span>
+          <p className="mt-5 max-w-xl text-[14px] leading-[1.9] text-ink-2 sm:text-[15px]">
+            実際に泊まった人の口コミ評価で並べた、人気の宿・温泉宿・高級旅館のランキング。
+            行き先が決まっているなら、エリア別のおすすめからどうぞ。
+          </p>
+
+          {/* ジャンルへのショートカット */}
+          <div className="mt-8 grid max-w-2xl grid-cols-3 gap-2 sm:gap-3">
+            {(Object.keys(GENRE_LABELS) as Genre[]).map((g) => (
+              <a
+                key={g}
+                href={`#${g}`}
+                className="group rounded-2xl border border-line bg-surface/90 p-3 shadow-card backdrop-blur transition hover:-translate-y-0.5 hover:border-sea/40 hover:shadow-lift sm:p-4"
+              >
+                <span className="text-[20px] sm:text-[22px]" aria-hidden>
+                  {GENRE_META[g].icon}
+                </span>
+                <span className="mt-1 block text-[13px] font-bold leading-snug text-ink group-hover:text-sea-deep sm:text-[14.5px]">
+                  {GENRE_LABELS[g]}
+                </span>
+                <span className="mt-0.5 hidden text-[11.5px] text-ink-3 sm:block">{GENRE_META[g].hint}</span>
+              </a>
+            ))}
+          </div>
+
+          {/* 行き先から探す */}
+          <div className="mt-6">
+            <p className="mb-2 text-[12px] font-medium text-ink-3">行き先から探す</p>
+            <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+              {AREAS.map((a) => (
+                <Link
+                  key={a.slug}
+                  href={`/area/${a.slug}`}
+                  className="shrink-0 rounded-full border border-line bg-surface px-3.5 py-1.5 text-[12.5px] font-medium text-ink-2 transition hover:border-sea hover:bg-sea hover:text-white"
+                >
+                  {a.title}
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Stats bar */}
-      <div className="max-w-5xl mx-auto px-6 border-b border-[#E4E4E7]">
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-2 py-4 text-xs text-[#A1A1AA]">
-          <span>
-            追跡中{" "}
-            <span className="text-[#52525B]">{DEFAULT_KEYWORDS.length} キーワード</span>
-          </span>
-          <span className="hidden md:inline-block w-px h-3 bg-[#E4E4E7]" />
-          <span>
-            今週の急上昇{" "}
-            <span className="text-[#52525B]">
-              {top.keyword}{" "}
-              <span className="text-emerald-600">+{top.change}%</span>
-            </span>
-          </span>
-          <span className="hidden md:inline-block w-px h-3 bg-[#E4E4E7]" />
-          <span>
-            データ更新{" "}
-            <span className="text-[#52525B]">リアルタイム</span>
-          </span>
+      <main id="main" className="mx-auto max-w-6xl px-4 pt-8 sm:px-6">
+        {/* ステマ規制対応：ランキング（＝アフィリエイトリンク）より前に表示する */}
+        <AdDisclosure />
+
+        {/* ------------------------------------------------- Rankings */}
+        <div id="ranking" className="mt-10 scroll-mt-20">
+          {/* ジャンル切り替え（ページ内リンク）。スクロールしても上部に残る */}
+          {rankings.length > 0 && (
+            <nav
+              aria-label="ランキングのジャンル"
+              className="sticky top-14 z-40 -mx-4 mb-8 border-b border-line bg-paper/90 px-4 backdrop-blur-xl sm:top-16 sm:mx-0 sm:rounded-full sm:border sm:px-1.5"
+            >
+              <ul className="no-scrollbar flex gap-1 overflow-x-auto py-1.5">
+                {rankings.map((r) => (
+                  <li key={r.genre}>
+                    <a
+                      href={`#${r.genre}`}
+                      className="block whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium text-ink-2 transition hover:bg-sand hover:text-ink"
+                    >
+                      {GENRE_META[r.genre]?.icon} {GENRE_LABELS[r.genre] ?? r.title}
+                    </a>
+                  </li>
+                ))}
+                <li className="ml-auto hidden sm:block">
+                  <Link href="/area" className="block whitespace-nowrap rounded-full px-4 py-1.5 text-[13px] font-medium text-sea hover:bg-sea-soft">
+                    エリア別 →
+                  </Link>
+                </li>
+              </ul>
+            </nav>
+          )}
+
+          <DataNotice source={source} error={error} />
+
+          {rankings.map((ranking) => (
+            <section key={ranking.genre} id={ranking.genre} aria-labelledby={`h-${ranking.genre}`} className="mb-16 scroll-mt-32">
+              <SectionHeading
+                id={`h-${ranking.genre}`}
+                eyebrow={`${ranking.genre} ranking`}
+                title={`${GENRE_LABELS[ranking.genre] ?? ranking.title}ランキング`}
+                description={GENRE_TAGLINES[ranking.genre]}
+                aside={ranking.lastBuildDate && source === "live" ? `${formatBuildDate(ranking.lastBuildDate)} 時点` : undefined}
+              />
+              <HotelList hotels={ranking.hotels} idPrefix={ranking.genre} />
+            </section>
+          ))}
+
+          {rankings.length > 0 && (
+            <JsonLd
+              data={{
+                "@context": "https://schema.org",
+                "@type": "ItemList",
+                name: `${GENRE_LABELS[rankings[0].genre]}ランキング`,
+                url: absoluteUrl("/"),
+                itemListElement: rankings[0].hotels.slice(0, 10).map((h) => ({
+                  "@type": "ListItem",
+                  position: h.rank,
+                  name: h.hotelName,
+                })),
+              }}
+            />
+          )}
         </div>
-      </div>
 
-      {/* Trend chart */}
-      <section className="max-w-5xl mx-auto px-6 pt-16 pb-12">
-        <TrendChart data={trendData} />
-      </section>
+        {/* ------------------------------------------------- Areas */}
+        <section aria-labelledby="h-areas" className="mb-20">
+          <SectionHeading
+            id="h-areas"
+            eyebrow="By destination"
+            title="人気エリアのおすすめ宿"
+            description="行き先が決まっているなら、エリアごとの口コミ評価順で比べるのが近道です。"
+            aside={
+              <Link href="/area" className="font-medium text-sea hover:underline">
+                すべてのエリア（{AREAS.length}）→
+              </Link>
+            }
+          />
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+            {featuredAreas.map((a) => (
+              <AreaCard key={a.slug} area={a} />
+            ))}
+          </div>
+        </section>
 
-      {/* Rising keywords */}
-      <section className="max-w-5xl mx-auto px-6 pb-16">
-        <h2 className="text-[15px] font-medium text-[#09090B] mb-4">
-          今週の急上昇
-        </h2>
-        <div className="flex gap-3 overflow-x-auto pb-2 -mx-6 px-6 snap-x">
-          {DEFAULT_KEYWORDS.map((kw) => {
-            const change = WEEKLY_CHANGES[kw];
-            const isUp = change >= 0;
-            return (
-              <div
-                key={kw}
-                className="shrink-0 snap-start rounded-xl p-4 min-w-[200px] bg-white border border-[#E4E4E7] shadow-sm"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[13px] font-medium text-[#09090B]">
-                    {kw}
-                  </span>
-                  <span
-                    className={`text-xs font-medium tabular-nums ${
-                      isUp ? "text-emerald-600" : "text-red-500"
-                    }`}
-                  >
-                    {isUp ? "+" : ""}
-                    {change}%
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
-                  {KEYWORD_DESCRIPTIONS[kw]}
-                </p>
+        {/* ------------------------------------------------- Trends + News */}
+        <div className="mb-20 grid gap-10 lg:grid-cols-[2fr_3fr]">
+          <section aria-labelledby="h-trends">
+            <SectionHeading
+              id="h-trends"
+              eyebrow="Trending"
+              title="旅行の急上昇ワード"
+              description="Google Trends（日本）の急上昇ワードから、旅行・宿泊に関係するものを抽出しています。"
+            />
+            {topics.length > 0 ? (
+              <ol className="space-y-2">
+                {topics.map((topic, i) => (
+                  <li key={topic.keyword}>
+                    <a
+                      href={topic.articleUrl || undefined}
+                      target={topic.articleUrl ? "_blank" : undefined}
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 transition hover:border-sea/40"
+                    >
+                      <span className="w-5 font-display text-[13px] font-bold tabular-nums text-sun">{i + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-bold text-ink">{topic.keyword}</span>
+                        {topic.articleTitle && (
+                          <span className="block truncate text-[11.5px] text-ink-3">{topic.articleTitle}</span>
+                        )}
+                      </span>
+                      {topic.traffic && (
+                        <span className="shrink-0 rounded-full bg-sun-soft px-2 py-0.5 text-[11px] font-medium tabular-nums text-sun">
+                          {topic.traffic}
+                        </span>
+                      )}
+                    </a>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3">
+                いまは旅行に関係する急上昇ワードがありません。
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby="h-news">
+            <SectionHeading
+              id="h-news"
+              eyebrow="News"
+              title="観光・旅行ニュース"
+              aside={
+                <Link href="/news" className="font-medium text-sea hover:underline">
+                  もっと見る →
+                </Link>
+              }
+            />
+            {news.length > 0 ? (
+              <ul className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
+                {news.map((item) => (
+                  <li key={item.link}>
+                    <a
+                      href={item.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="block px-4 py-3.5 transition hover:bg-paper"
+                    >
+                      <span className="line-clamp-2 text-[13.5px] font-medium leading-relaxed text-ink">{item.title}</span>
+                      <span className="mt-1 flex items-center gap-2 text-[11.5px] text-ink-3">
+                        <span className="font-medium text-sea">{item.source}</span>
+                        <span>{timeAgo(item.date)}</span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[12.5px] text-ink-3">
+                ニュースを取得できませんでした。
+              </p>
+            )}
+          </section>
+        </div>
+
+        {/* ------------------------------------------------- About the data */}
+        <section aria-labelledby="h-about" className="rounded-3xl border border-line bg-surface p-6 sm:p-10">
+          <SectionHeading id="h-about" eyebrow="About" title={`${SITE.name}のランキングについて`} />
+          <div className="grid gap-6 sm:grid-cols-3">
+            {[
+              {
+                t: "口コミ評価がベース",
+                d: "順位は楽天トラベルに投稿された宿泊者の口コミ評価にもとづく集計で、当サイトが独自に点数を付けたものではありません。",
+              },
+              {
+                t: "毎時、自動で更新",
+                d: "ランキングは1時間ごと、エリア別のおすすめは1日ごとに最新の情報へ入れ替わります。",
+              },
+              {
+                t: "予約は楽天トラベルで",
+                d: "料金や空室は日々変わります。気になる宿は、リンク先の楽天トラベルで最新のプランをご確認ください。",
+              },
+            ].map((x) => (
+              <div key={x.t}>
+                <p className="text-[14px] font-bold text-ink">{x.t}</p>
+                <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-2">{x.d}</p>
               </div>
-            );
-          })}
-        </div>
-      </section>
+            ))}
+          </div>
+        </section>
+      </main>
 
-      {/* News */}
-      <section className="max-w-5xl mx-auto px-6 pb-24">
-        <NewsList items={newsItems} />
-      </section>
-
-      {/* Footer */}
-      <footer className="py-8 border-t border-[#E4E4E7]">
-        <div className="max-w-5xl mx-auto px-6">
-          <p className="text-xs text-[#D4D4D8]">© 2026 Wavely</p>
-        </div>
-      </footer>
+      <Footer />
     </div>
   );
 }
